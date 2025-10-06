@@ -7,7 +7,7 @@
 
 #include <ggl/buffer.h>
 #include <ggl/error.h>
-#include <openssl/types.h>
+#include <openssl/evp.h>
 
 typedef struct GglDigest {
     EVP_MD_CTX *ctx;

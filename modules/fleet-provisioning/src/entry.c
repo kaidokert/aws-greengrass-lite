@@ -18,7 +18,7 @@
 #include <ggl/vector.h>
 #include <limits.h>
 #include <openssl/evp.h>
-#include <openssl/types.h>
+//#include <openssl/types.h>
 #include <openssl/x509.h>
 #include <string.h>
 #include <sys/types.h>

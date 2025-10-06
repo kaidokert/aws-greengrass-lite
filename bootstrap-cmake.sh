@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/sh -x
 set -eu
 
 mkdir -p build/cmake

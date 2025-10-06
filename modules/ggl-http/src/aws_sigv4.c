@@ -10,7 +10,7 @@
 #include <ggl/error.h>
 #include <ggl/vector.h>
 #include <openssl/evp.h>
-#include <openssl/types.h>
+//#include <openssl/types.h>
 #include <sys/time.h>
 #include <time.h>
 #include <stdint.h>
@@ -143,8 +143,8 @@ static GglError aws_sigv4_generate_header(
     };
 
     // Assign the block and digest length to the crypto interface.
-    const size_t HASH_BLOCK_LEN = (size_t) EVP_MD_get_block_size(EVP_sha256());
-    const size_t HASH_DIGEST_LEN = (size_t) EVP_MD_get_size(EVP_sha256());
+    const size_t HASH_BLOCK_LEN = (size_t) EVP_MD_block_size(EVP_sha256());
+    const size_t HASH_DIGEST_LEN = (size_t) EVP_MD_size(EVP_sha256());
     crypto_interface.hashDigestLen = HASH_DIGEST_LEN;
     crypto_interface.hashBlockLen = HASH_BLOCK_LEN;
 

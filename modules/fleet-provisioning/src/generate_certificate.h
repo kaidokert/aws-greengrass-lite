@@ -7,7 +7,7 @@
 
 #include <ggl/buffer.h>
 #include <ggl/error.h>
-#include <openssl/types.h>
+//#include <openssl/types.h>
 #include <openssl/x509.h>
 
 GglError generate_key_files(

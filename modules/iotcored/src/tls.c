@@ -16,11 +16,7 @@
 #include <openssl/bio.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include <openssl/http.h>
-#include <openssl/prov_ssl.h>
 #include <openssl/ssl.h>
-#include <openssl/store.h>
-#include <openssl/types.h>
 #include <openssl/x509.h>
 #include <string.h>
 #include <stdbool.h>
@@ -57,13 +53,13 @@ static GglError proxy_get_info(
 ) {
     assert(args->endpoint != NULL);
 
-    const char *proxy_uri = OSSL_HTTP_adapt_proxy(
-        args->proxy_uri, args->no_proxy, args->endpoint, 1
-    );
-    if (proxy_uri == NULL) {
+    // OpenSSL 1.1.1 doesn't have OSSL_HTTP_adapt_proxy, so we use the proxy URI directly
+    if (args->proxy_uri == NULL) {
         GGL_LOGD("Connecting without proxy.");
         return GGL_ERR_OK;
     }
+    
+    const char *proxy_uri = args->proxy_uri;
 
     static uint8_t uri_parse_mem[256];
     GglArena uri_alloc = ggl_arena_init(GGL_BUF(uri_parse_mem));
@@ -123,34 +119,15 @@ static GglError proxy_get_info(
 }
 
 static void check_ktls_status(SSL *ssl) {
-    BIO *wbio = SSL_get_wbio(ssl);
-    BIO *rbio = SSL_get_rbio(ssl);
-
-    int tx_status = BIO_get_ktls_send(wbio);
-    int rx_status = BIO_get_ktls_recv(rbio);
-
-    GGL_LOGD("kTLS TX status: %d, RX status: %d", tx_status, rx_status);
-
-    if (BIO_get_ktls_send(wbio) < 1) {
-        GGL_LOGW("kTLS Tx is not fully active.");
-    }
-
-    if (BIO_get_ktls_recv(rbio) < 1) {
-        GGL_LOGW("kTLS Rx is not fully active.");
-    }
+    // KTLS not available in OpenSSL 1.1.1
+    (void) ssl;
+    GGL_LOGD("KTLS not supported in OpenSSL 1.1.1");
 }
 
 static void try_enable_ktls(SSL_CTX *ssl_ctx) {
-    // Force TLS 1.2 for better kTLS support
-    SSL_CTX_set_max_proto_version(ssl_ctx, TLS1_2_VERSION);
-
-    // Enable kTLS on the ctx
-    SSL_CTX_set_options(ssl_ctx, SSL_OP_ENABLE_KTLS);
-    if (!(SSL_CTX_get_options(ssl_ctx) & SSL_OP_ENABLE_KTLS)) {
-        GGL_LOGW("Failed to enable kTLS option on SSL ctx.");
-    }
-
-    GGL_LOGD("kTLS enabled successfully.");
+    // KTLS not available in OpenSSL 1.1.1
+    (void) ssl_ctx;
+    GGL_LOGD("KTLS not supported in OpenSSL 1.1.1");
 }
 
 static void cleanup_ssl_ctx(SSL_CTX **ctx) {
@@ -179,7 +156,8 @@ static GglError create_tls_context(
     SSL_CTX_set_verify(new_ssl_ctx, SSL_VERIFY_PEER, NULL);
     SSL_CTX_set_mode(new_ssl_ctx, SSL_MODE_AUTO_RETRY);
 
-    if (SSL_CTX_load_verify_file(new_ssl_ctx, args->rootca) != 1) {
+    // Use SSL_CTX_load_verify_locations instead of SSL_CTX_load_verify_file for OpenSSL 1.1.1
+    if (SSL_CTX_load_verify_locations(new_ssl_ctx, args->rootca, NULL) != 1) {
         GGL_LOGE("Failed to load root CA.");
         return GGL_ERR_CONFIG;
     }
@@ -190,47 +168,13 @@ static GglError create_tls_context(
         return GGL_ERR_CONFIG;
     }
 
-    // Check if the private key is a TPM handle
-    if (strncmp(args->key, "handle:", 7) == 0) {
-        OSSL_STORE_CTX *store_ctx
-            = OSSL_STORE_open(args->key, NULL, NULL, NULL, NULL);
-        if (store_ctx == NULL) {
-            GGL_LOGE("Failed to open TPM key store.");
-            return GGL_ERR_NOMEM;
-        }
-
-        OSSL_STORE_INFO *info = OSSL_STORE_load(store_ctx);
-        if (info == NULL) {
-            GGL_LOGE("Failed to load TPM info.");
-            OSSL_STORE_close(store_ctx);
-            return GGL_ERR_CONFIG;
-        }
-
-        EVP_PKEY *pkey = OSSL_STORE_INFO_get1_PKEY(info);
-        OSSL_STORE_INFO_free(info);
-        OSSL_STORE_close(store_ctx);
-
-        if (pkey == NULL) {
-            GGL_LOGE("Failed to extract private key from TPM.");
-            return GGL_ERR_CONFIG;
-        }
-
-        if (SSL_CTX_use_PrivateKey(new_ssl_ctx, pkey) != 1) {
-            GGL_LOGE("Failed to use TPM private key.");
-            EVP_PKEY_free(pkey);
-            return GGL_ERR_CONFIG;
-        }
-
-        EVP_PKEY_free(pkey);
-    } else {
-        // Regular file-based key
-        if (SSL_CTX_use_PrivateKey_file(
-                new_ssl_ctx, args->key, SSL_FILETYPE_PEM
-            )
-            != 1) {
-            GGL_LOGE("Failed to load client private key.");
-            return GGL_ERR_CONFIG;
-        }
+    // TPM support not available in OpenSSL 1.1.1, using file-based key only
+    if (SSL_CTX_use_PrivateKey_file(
+            new_ssl_ctx, args->key, SSL_FILETYPE_PEM
+        )
+        != 1) {
+        GGL_LOGE("Failed to load client private key.");
+        return GGL_ERR_CONFIG;
     }
 
     if (SSL_CTX_check_private_key(new_ssl_ctx) != 1) {
@@ -323,26 +267,17 @@ static GglError iotcored_tls_connect_no_proxy(
 static GglError iotcored_proxy_connect_tunnel(
     const IotcoredArgs *args, GglUriInfo info, BIO *proxy_bio
 ) {
-    char *proxy_user = NULL;
-    char *proxy_password = NULL;
-    // TODO: parse userinfo
+    // Proxy authentication not implemented for OpenSSL 1.1.1
     (void) info;
+    (void) args;
+    (void) proxy_bio;
     // Tunnel to the IoT endpoint
     GGL_LOGD("Connecting through the http proxy.");
-    int proxy_connect_ret = OSSL_HTTP_proxy_connect(
-        proxy_bio,
-        args->endpoint,
-        "8883",
-        proxy_user,
-        proxy_password,
-        120,
-        NULL,
-        NULL
-    );
-    if (proxy_connect_ret != 1) {
-        GGL_LOGE("Failed http proxy connect.");
-        return GGL_ERR_FAILURE;
-    }
+    // HTTP proxy connect not available in OpenSSL 1.1.1
+    // This is a simplified implementation - full proxy support would require
+    // implementing HTTP CONNECT method manually
+    GGL_LOGE("HTTP proxy support not available with OpenSSL 1.1.1.");
+    return GGL_ERR_FAILURE;
 
     return GGL_ERR_OK;
 }

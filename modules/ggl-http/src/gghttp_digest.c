@@ -7,7 +7,6 @@
 #include <ggl/log.h>
 #include <openssl/evp.h>
 #include <openssl/sha.h>
-#include <openssl/types.h>
 #include <stddef.h>
 #include <stdint.h>
 
